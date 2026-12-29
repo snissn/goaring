@@ -3,6 +3,7 @@
 package goaring
 
 import (
+	"math"
 	"strings"
 	"sync"
 	"unsafe"
@@ -50,16 +51,32 @@ const (
 // keep is called first. It can move what the memory holds, so a container from
 // here is to become an entry before the next one is computed.
 func (m *memory) grab(size, align int) unsafe.Pointer {
-	m.align(align)
-	if int(m.off)+size > int(m.size) || m.size == 0 {
+	skip := uint64(-(uintptr(m.chunk) + uintptr(m.off)) & uintptr(align-1))
+	if size < 0 || m.size == 0 || uint64(m.off)+skip+uint64(size) > uint64(m.size) {
 		m.grow(size, align)
+	} else {
+		m.align(align)
 	}
 	return m.next()
 }
 
+func nextChunkSize(off, curSize uint32, size, align int, maxArchInt uint64) (int, bool) {
+	limit := min(uint64(math.MaxUint32), maxArchInt)
+	if size < 0 || align < 0 || uint64(off) > limit || uint64(size) > limit-uint64(off) || uint64(align) > limit-uint64(off)-uint64(size) {
+		return 0, false
+	}
+	need := uint64(off) + uint64(size) + uint64(align)
+	doubled := min(uint64(curSize)*2, limit)
+	return int(max(need, uint64(minChunk), doubled)), true
+}
+
 func (m *memory) grow(size, align int) {
+	nextSize, ok := nextChunkSize(m.off, m.size, size, align, uint64(math.MaxInt))
+	if !ok {
+		panic("goaring: bitmap memory limit exceeded")
+	}
 	old := unsafe.Slice((*byte)(m.chunk), min(m.off, m.size))
-	chunk := uncleared(max(int(m.off)+size+align, minChunk, 2*int(m.size)))
+	chunk := uncleared(nextSize)
 	copy(chunk, old)
 	m.chunk, m.size = unsafe.Pointer(unsafe.SliceData(chunk)), uint32(len(chunk))
 	m.align(align)
