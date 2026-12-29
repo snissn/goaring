@@ -40,8 +40,11 @@ type part struct {
 const fewValues = 64
 
 // NewBuilder returns a Builder that starts with the values of b. It copies them, so b can
-// be used for anything afterwards.
+// be used for anything afterwards. If b is nil, it returns an empty Builder.
 func NewBuilder(b *Bitmap) *Builder {
+	if b == nil {
+		return new(Builder)
+	}
 	d := &Builder{parts: make(map[uint32]*part, len(b.keys)), count: b.Count()}
 	for i, key := range b.keys {
 		p := new(part)
