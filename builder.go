@@ -56,8 +56,11 @@ const fewParts = 4
 const firstRoom = 8
 
 // NewBuilder returns a Builder that starts with the values of b. It copies them, so
-// b can be used for anything afterwards.
+// b can be used for anything afterwards. If b is nil, it returns an empty Builder.
 func NewBuilder(b *Bitmap) *Builder {
+	if b == nil {
+		return new(Builder)
+	}
 	d := new(Builder)
 	own := b.Clone() // the parts are in its memory
 	d.parts = make([]part, 0, len(own.keys()))

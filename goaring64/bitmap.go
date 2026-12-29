@@ -172,7 +172,11 @@ func (b *Bitmap) Select(i uint64) (uint64, bool) {
 // Clone returns a copy that shares no memory with b, nor with the bytes b was opened
 // on. Each container of the copy has its smallest layout. Set operations do not always
 // choose that, so the clone of a result mostly takes less memory, and less room in a file.
+// A nil Bitmap clones to a new empty Bitmap.
 func (b *Bitmap) Clone() *Bitmap {
+	if b == nil {
+		return new(Bitmap)
+	}
 	c := &Bitmap{keys: slices.Clone(b.keys), parts: make([]*goaring.Bitmap, len(b.parts))}
 	for i, p := range b.parts {
 		c.parts[i] = p.Clone()
