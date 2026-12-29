@@ -317,6 +317,15 @@ func (s *set) gather(from unsafe.Pointer, size int) {
 	}
 }
 
+const (
+	// maxScratchMemBytes caps the chunk bytes retained by the scratch pool.
+	// 4 MiB covers 512 dense 8 KiB bitset containers with no extra allocations.
+	maxScratchMemBytes = 4 << 20
+	// maxScratchIndexRoom caps the container index slots retained by the scratch pool.
+	// 16,384 containers is 224 KiB for the index header.
+	maxScratchIndexRoom = 1 << 14
+)
+
 // scratch holds sets for results that cannot be written straight to their
 // destination: new Bitmaps, whose size is not known yet, and destinations that
 // are also operands.
@@ -333,9 +342,12 @@ func begin(dst *Bitmap, direct bool) *set {
 }
 
 // release gives back a set from begin. It is reset first so that the pool does
-// not hold on to opened bytes.
+// not hold on to opened bytes, and oversized sets are left for the collector.
 func release(s *set) {
 	s.reset()
+	if s.mem.size > maxScratchMemBytes || s.room > maxScratchIndexRoom {
+		return
+	}
 	scratch.Put(s)
 }
 
